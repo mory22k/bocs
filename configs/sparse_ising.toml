@@ -1,0 +1,18 @@
+[defaults]
+num_variables = 16
+density = 0.5
+include_local_field = true
+initial_dataset_size = 5
+num_iter = 200
+blr_mcs = 50
+stop_early = true
+num_reads_per_iter = 100
+num_reads_groundstate = 1000
+tol = 1e-6
+
+[grid]
+seed = [0, 1, 2, 3, 4]
+coldstart = [false]
+
+[[jobs]]
+method = "bocs"
