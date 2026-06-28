@@ -38,13 +38,13 @@ Run the script without execution flags to print the jobs expanded from the
 configuration file. This does not run any experiments.
 
 ```bash
-.venv/bin/python scripts/sparse_ising/run_sparse_ising.py
+uv run scripts/sparse_ising/run_sparse_ising.py
 ```
 
 To specify a configuration file:
 
 ```bash
-.venv/bin/python scripts/sparse_ising/run_sparse_ising.py \
+uv run scripts/sparse_ising/run_sparse_ising.py \
   --config configs/sparse_ising_test.toml
 ```
 
@@ -53,7 +53,7 @@ To specify a configuration file:
 Specify an index from the job list and add `--wet-run` to run that job.
 
 ```bash
-.venv/bin/python scripts/sparse_ising/run_sparse_ising.py \
+uv run scripts/sparse_ising/run_sparse_ising.py \
   --config configs/sparse_ising_test.toml \
   --index 0 \
   --wet-run
@@ -62,7 +62,7 @@ Specify an index from the job list and add `--wet-run` to run that job.
 To run job 0 from the standard configuration:
 
 ```bash
-.venv/bin/python scripts/sparse_ising/run_sparse_ising.py \
+uv run scripts/sparse_ising/run_sparse_ising.py \
   --index 0 \
   --wet-run
 ```
@@ -72,13 +72,13 @@ To run job 0 from the standard configuration:
 Run all jobs expanded from the configuration file in order.
 
 ```bash
-.venv/bin/python scripts/sparse_ising/run_sparse_ising.py --run-all
+uv run scripts/sparse_ising/run_sparse_ising.py --run-all
 ```
 
 To run all jobs from another configuration file:
 
 ```bash
-.venv/bin/python scripts/sparse_ising/run_sparse_ising.py \
+uv run scripts/sparse_ising/run_sparse_ising.py \
   --config configs/sparse_ising_test.toml \
   --run-all
 ```
@@ -153,7 +153,7 @@ Aggregate the `N=16` experiment results under `out/sparse_ising/` and save the
 mean regret with standard error as a PDF.
 
 ```bash
-.venv/bin/python scripts/sparse_ising/plot_regret.py
+uv run scripts/sparse_ising/plot_regret.py
 ```
 
 Output path:
