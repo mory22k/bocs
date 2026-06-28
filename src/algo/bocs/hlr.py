@@ -181,6 +181,97 @@ def _markov_transition(
     return beta_new, sigma2_new, tau2_new, lamb2_new, is_failed
 
 
+def _sample_python(
+    sampler: "HorseshoeGibbsSampler",
+    num_mcs: int = 1000,
+    update_parameters: bool = True,
+    show_progress_bar: bool = True,
+    continue_after_failure: bool = True,
+) -> np.ndarray:
+    weight = cast(np.ndarray, sampler.params["weight"])
+    sigma2 = cast(float, sampler.params["sigma2"])
+    tau2 = cast(float, sampler.params["tau2"])
+    lamb2 = cast(np.ndarray, sampler.params["lamb2"])
+    a_sigma2 = sampler.hyper_params["a_sigma2"]
+    b_sigma2 = sampler.hyper_params["b_sigma2"]
+
+    for _ in tqdm(
+        range(num_mcs),
+        desc="Sampling",
+        unit="iteration",
+        disable=not show_progress_bar,
+    ):
+        weight, sigma2, tau2, lamb2, is_failed = _markov_transition(
+            sampler.train_X,
+            sampler.train_Y,
+            sampler.XtX,
+            sampler.XtY,
+            weight,
+            sigma2,
+            tau2,
+            lamb2,
+            a_sigma2,
+            b_sigma2,
+        )
+        if is_failed and not continue_after_failure:
+            raise RuntimeError("Sampling failed..")
+
+    if update_parameters:
+        sampler.params["weight"] = weight
+        sampler.params["sigma2"] = sigma2
+        sampler.params["tau2"] = tau2
+        sampler.params["lamb2"] = lamb2
+
+    return weight
+
+
+def _sample(
+    sampler: "HorseshoeGibbsSampler",
+    num_mcs: int = 1000,
+    update_parameters: bool = True,
+    show_progress_bar: bool = True,
+    continue_after_failure: bool = True,
+) -> np.ndarray:
+    try:
+        from bocs import _rustpy as rust
+    except ImportError as exc:
+        raise RuntimeError(
+            "Rust extension bocs._rustpy is required for HorseshoeGibbsSampler.sample(). "
+            "Run `uv run maturin develop` before sampling."
+        ) from exc
+
+    _ = show_progress_bar
+    weight = np.ascontiguousarray(cast(np.ndarray, sampler.params["weight"]))
+    sigma2 = cast(float, sampler.params["sigma2"])
+    tau2 = cast(float, sampler.params["tau2"])
+    lamb2 = np.ascontiguousarray(cast(np.ndarray, sampler.params["lamb2"]))
+    a_sigma2 = sampler.hyper_params["a_sigma2"]
+    b_sigma2 = sampler.hyper_params["b_sigma2"]
+
+    weight, sigma2, tau2, lamb2 = rust.horseshoe_gibbs_sample(
+        np.ascontiguousarray(sampler.train_X),
+        np.ascontiguousarray(sampler.train_Y),
+        weight,
+        sigma2,
+        tau2,
+        lamb2,
+        a_sigma2,
+        b_sigma2,
+        num_mcs,
+        continue_after_failure,
+    )
+
+    weight = np.asarray(weight, dtype=np.float64)
+    lamb2 = np.asarray(lamb2, dtype=np.float64)
+    if update_parameters:
+        sampler.params["weight"] = weight
+        sampler.params["sigma2"] = sigma2
+        sampler.params["tau2"] = tau2
+        sampler.params["lamb2"] = lamb2
+
+    return weight
+
+
 class HorseshoeGibbsSampler:
     """Horseshoe Gibbs Sampler for Bayesian linear regression with horseshoe prior."""
 
@@ -256,7 +347,7 @@ class HorseshoeGibbsSampler:
         self.XtX = train_X.T @ train_X
         self.XtY = train_X.T @ train_Y
 
-    def sample(
+    def sample_python(
         self,
         num_mcs: int = 1000,
         update_parameters: bool = True,
@@ -277,38 +368,39 @@ class HorseshoeGibbsSampler:
         Returns:
             np.ndarray: Samples of the parameters.
         """
-        weight = cast(np.ndarray, self.params["weight"])
-        sigma2 = cast(float, self.params["sigma2"])
-        tau2 = cast(float, self.params["tau2"])
-        lamb2 = cast(np.ndarray, self.params["lamb2"])
-        a_sigma2 = self.hyper_params["a_sigma2"]
-        b_sigma2 = self.hyper_params["b_sigma2"]
+        return _sample_python(
+            self,
+            num_mcs=num_mcs,
+            update_parameters=update_parameters,
+            show_progress_bar=show_progress_bar,
+            continue_after_failure=continue_after_failure,
+        )
 
-        for _ in tqdm(
-            range(num_mcs),
-            desc="Sampling",
-            unit="iteration",
-            disable=not show_progress_bar,
-        ):
-            weight, sigma2, tau2, lamb2, is_failed = _markov_transition(
-                self.train_X,
-                self.train_Y,
-                self.XtX,
-                self.XtY,
-                weight,
-                sigma2,
-                tau2,
-                lamb2,
-                a_sigma2,
-                b_sigma2,
-            )
-            if is_failed and not continue_after_failure:
-                raise RuntimeError("Sampling failed..")
+    def sample(
+        self,
+        num_mcs: int = 1000,
+        update_parameters: bool = True,
+        show_progress_bar: bool = True,
+        continue_after_failure: bool = True,
+    ) -> np.ndarray:
+        """HorseshoeGibbsSampler.sample() -> np.ndarray.
 
-        if update_parameters:
-            self.params["weight"] = weight
-            self.params["sigma2"] = sigma2
-            self.params["tau2"] = tau2
-            self.params["lamb2"] = lamb2
+        Args:
+            num_mcs (int): Number of Monte Carlo steps.
+            update_parameters (bool): Whether to update the initial parameters of the sampler.
+                Defaults to True.
+            show_progress_bar (bool): Whether to show a progress bar.
+                Kept for API compatibility; Rust sampling runs in a single call.
+            continue_after_failure (bool): Whether to continue sampling after a failure.
+                Defaults to True.
 
-        return weight
+        Returns:
+            np.ndarray: Samples of the parameters.
+        """
+        return _sample(
+            self,
+            num_mcs=num_mcs,
+            update_parameters=update_parameters,
+            show_progress_bar=show_progress_bar,
+            continue_after_failure=continue_after_failure,
+        )

@@ -1,0 +1,17 @@
+[package]
+name = "bocs"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.78"
+
+[lib]
+name = "bocs"
+crate-type = ["cdylib"]
+path = "rust/src/lib.rs"
+
+[dependencies]
+nalgebra = "0.33"
+numpy = "0.25"
+pyo3 = { version = "0.25", features = ["extension-module"] }
+rand = "0.8"
+rand_distr = "0.4"
